@@ -32,7 +32,7 @@ const interactionSlice = createSlice({
       Object.keys(action.payload).forEach((key) => {
         const value = action.payload[key];
 
-        if (value !== "") {
+        if (value !== "" && value !== null && value !== undefined) {
           state[key] = value;
         }
       });

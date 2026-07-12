@@ -2,15 +2,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI
 from pydantic import BaseModel
 from app.agent import agent
-from app.database import engine
-from app.models import Base
-from app.database import SessionLocal
-from app.models import Interaction
+from app.database import engine, SessionLocal
+from app.models import Base, Interaction
+import json
 
 app = FastAPI(
-     title="AI-First CRM API",
-        version="1.0.0"
+    title="AI-First CRM API",
+    version="1.0.0"
 )
+
 Base.metadata.create_all(bind=engine)
 
 app.add_middleware(
@@ -20,13 +20,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"]
 )
-   
 
 class ChatRequest(BaseModel):
-    message : str
+    message: str
+
 @app.get("/")
 def home():
-    return{"message":"AI-First CRM Backend is Running 🚀"}
+    return {"message": "AI-First CRM Backend is Running 🚀"}
 
 @app.post("/chat")
 async def chat(request: ChatRequest):
@@ -36,37 +36,48 @@ async def chat(request: ChatRequest):
                 {"role": "user", "content": request.message}
             ]
         })
+        print("FULL RESULT:", result)
 
         messages = result.get("messages", [])
-        last_message = messages[-1] if messages else None
 
-        content = getattr(last_message, "content", "")
+# Find the last AI message that contains actual text
+        content = ""
+        for msg in reversed(messages):
+            if hasattr(msg, "content") and msg.content:
+               content = msg.content
+               break
 
-        # Convert JSON string to dictionary
-        import json
-        data = json.loads(content)
+        print("LLM OUTPUT:")
+        print(content)
 
-        # Save to database
-        db = SessionLocal()
+        # Try to parse JSON safely
+        try:
+            data = json.loads(content)
+        except Exception:
+            data = {}
 
-        interaction = Interaction(
-            hcpName=data.get("hcpName", ""),
-            interactionType=data.get("interactionType", ""),
-            date=data.get("date", ""),
-            time=data.get("time", ""),
-            attendees=data.get("attendees", ""),
-            topicsDiscussed=data.get("topicsDiscussed", ""),
-            materialsShared=data.get("materialsShared", ""),
-            samplesDistributed=data.get("samplesDistributed", ""),
-            sentiment=data.get("sentiment", ""),
-            outcomes=data.get("outcomes", ""),
-            followUpAction=data.get("followUpAction", ""),
-            notes=data.get("notes", ""),
-        )
+        # Save to database only if valid JSON exists
+        if data:
+            db = SessionLocal()
 
-        db.add(interaction)
-        db.commit()
-        db.close()
+            interaction = Interaction(
+                hcpName=data.get("hcpName", ""),
+                interactionType=data.get("interactionType", ""),
+                date=data.get("date", ""),
+                time=data.get("time", ""),
+                attendees=data.get("attendees", ""),
+                topicsDiscussed=data.get("topicsDiscussed", ""),
+                materialsShared=data.get("materialsShared", ""),
+                samplesDistributed=data.get("samplesDistributed", ""),
+                sentiment=data.get("sentiment", ""),
+                outcomes=data.get("outcomes", ""),
+                followUpAction=data.get("followUpAction", ""),
+                notes=data.get("notes", ""),
+            )
+
+            db.add(interaction)
+            db.commit()
+            db.close()
 
         return {
             "status": "success",

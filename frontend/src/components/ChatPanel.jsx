@@ -22,15 +22,27 @@ function ChatPanel() {
     ]);
 
     try {
-      const response = await axios.post("http://127.0.0.1:8000/chat", {
-        message,
-      });
+    const response = await axios.post("http://127.0.0.1:8000/chat", {
+  message,
+});
 
-      const data = JSON.parse(response.data.data);
-      console.log(data);
+console.log(response);
+console.log(response.data);
 
-      dispatch(setInteractionData(data));
 
+let data = {};
+
+if (response.data.status === "success" && response.data.data) {
+  try {
+    data = JSON.parse(response.data.data);
+    dispatch(setInteractionData(data));
+  } catch (error) {
+    console.error("JSON Parse Error:", error);
+    console.log("Raw Response:", response.data.data);
+  }
+} else {
+  console.log("Backend Error:", response.data.message);
+}
       // Detect edit requests
       const isEdit =
         message.toLowerCase().includes("actually") ||
